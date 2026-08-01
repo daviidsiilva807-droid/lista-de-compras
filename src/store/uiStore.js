@@ -50,12 +50,23 @@ export const useUI = create((set, get) => ({
   abrirForm: (item = {}) => set({ formItem: item }),
   fecharForm: () => set({ formItem: null }),
 
-  mostrarToast(mensagem, tipo = 'info') {
+  /**
+   * `acao` é opcional e vira um botão dentro do toast — usado pelo "Desfazer"
+   * da exclusão de item.
+   *
+   * Com ação, o toast fica quase o dobro do tempo na tela: 3 segundos bastam
+   * para LER um aviso, mas não para perceber o engano, decidir desfazer e
+   * ainda acertar o botão com o carrinho na outra mão.
+   */
+  mostrarToast(mensagem, tipo = 'info', acao = null) {
     const id = Date.now()
-    set({ toast: { id, mensagem, tipo } })
-    setTimeout(() => {
-      if (get().toast?.id === id) set({ toast: null })
-    }, 3200)
+    set({ toast: { id, mensagem, tipo, acao } })
+    setTimeout(
+      () => {
+        if (get().toast?.id === id) set({ toast: null })
+      },
+      acao ? 6000 : 3200
+    )
   },
   fecharToast: () => set({ toast: null }),
 }))

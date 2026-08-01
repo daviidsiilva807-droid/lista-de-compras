@@ -32,11 +32,15 @@ export function Inicio() {
   const recarregarItens = useCompra((s) => s.recarregarItens)
   const alternarMarcado = useCompra((s) => s.alternarMarcado)
   const concluir = useCompra((s) => s.concluir)
+  const removerItem = useCompra((s) => s.removerItem)
+  const restaurarItem = useCompra((s) => s.restaurarItem)
+  const removerLista = useCompra((s) => s.removerLista)
   const abrirForm = useUI((s) => s.abrirForm)
   const mostrarToast = useUI((s) => s.mostrarToast)
 
   const [editandoOrcamento, setEditandoOrcamento] = useState(false)
   const [confirmandoConclusao, setConfirmandoConclusao] = useState(false)
+  const [confirmandoDescarte, setConfirmandoDescarte] = useState(false)
 
   /**
    * Realtime: a lista se atualiza no celular de quem ficou em casa enquanto a
@@ -81,6 +85,33 @@ export function Inicio() {
     }
   }
 
+  async function aoRemoverItem(item) {
+    try {
+      await removerItem(item.id)
+      mostrarToast(`${item.name} removido.`, 'info', {
+        rotulo: 'Desfazer',
+        aoClicar: async () => {
+          try {
+            await restaurarItem(item)
+          } catch (erro) {
+            mostrarToast(mensagemDeErro(erro), 'erro')
+          }
+        },
+      })
+    } catch (erro) {
+      mostrarToast(mensagemDeErro(erro), 'erro')
+    }
+  }
+
+  async function aoDescartar() {
+    try {
+      await removerLista(lista.id)
+      mostrarToast('Compra descartada.', 'info')
+    } catch (erro) {
+      mostrarToast(mensagemDeErro(erro), 'erro')
+    }
+  }
+
   return (
     <>
       <header className="bg-brand-600 px-4 pt-safe dark:bg-brand-700">
@@ -92,6 +123,12 @@ export function Inicio() {
               {lista.store && ` · ${lista.store}`}
             </p>
           </div>
+          <BotaoIcone
+            nome="lixeira"
+            rotulo="Descartar compra"
+            onClick={() => setConfirmandoDescarte(true)}
+            className="text-white/80 hover:bg-white/20 active:bg-white/30 dark:text-white/80 dark:hover:bg-white/20"
+          />
           {itens.length > 0 && (
             <BotaoIcone
               nome="check"
@@ -164,6 +201,7 @@ export function Inicio() {
                       item={item}
                       aoAlternar={aoAlternar}
                       aoEditar={abrirForm}
+                      aoRemover={aoRemoverItem}
                     />
                   ))}
                 </ul>
@@ -189,6 +227,7 @@ export function Inicio() {
                         item={item}
                         aoAlternar={aoAlternar}
                         aoEditar={abrirForm}
+                        aoRemover={aoRemoverItem}
                       />
                     ))}
                   </ul>
@@ -229,6 +268,24 @@ export function Inicio() {
         textoConfirmar="Concluir"
         aoConfirmar={aoConcluir}
         aoFechar={() => setConfirmandoConclusao(false)}
+      />
+
+      {/* Descartar apaga tudo de uma vez e não tem desfazer — por isso pede
+          confirmação, ao contrário da lixeira de cada item. */}
+      <Confirmacao
+        aberta={confirmandoDescarte}
+        titulo="Descartar esta compra?"
+        mensagem={
+          itens.length === 0
+            ? 'A compra será apagada.'
+            : `Os ${itens.length} ${
+                itens.length === 1 ? 'item será apagado' : 'itens serão apagados'
+              } junto. Os preços que você já registrou em compras anteriores não são afetados.`
+        }
+        textoConfirmar="Descartar"
+        perigo
+        aoConfirmar={aoDescartar}
+        aoFechar={() => setConfirmandoDescarte(false)}
       />
     </>
   )

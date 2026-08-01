@@ -11,7 +11,7 @@ import { Icone } from './Icone'
  * é a mesma leitura do extrato bancário, e o sinal deixa óbvio para onde o
  * saldo do painel foi.
  */
-export function ItemCompra({ item, aoAlternar, aoEditar }) {
+export function ItemCompra({ item, aoAlternar, aoEditar, aoRemover }) {
   const total = totalItem(item.quantity_milli, item.unit_price_cents)
   const comparacao = compararPreco(item.unit_price_cents, item.reference_price_cents)
   const seta = setaComparacao(comparacao)
@@ -94,6 +94,20 @@ export function ItemCompra({ item, aoAlternar, aoEditar }) {
           </p>
         )}
       </div>
+
+      {/* Exclusão direta, sem caixa de confirmação: numa lista de 40 itens,
+          confirmar cada remoção vira ruído e a pessoa aprende a tocar em "sim"
+          sem ler. A rede de segurança é o "Desfazer" do toast, que protege do
+          toque acidental sem cobrar um toque a mais de quem acertou. */}
+      <button
+        onClick={() => aoRemover(item)}
+        aria-label={`Remover ${item.name}`}
+        className="-mr-2 flex h-11 w-9 shrink-0 items-center justify-center rounded-lg
+          text-slate-300 transition-colors active:bg-rose-50 active:text-rose-600
+          dark:text-slate-600 dark:active:bg-rose-950/40 dark:active:text-rose-400"
+      >
+        <Icone nome="lixeira" tamanho={17} />
+      </button>
     </li>
   )
 }

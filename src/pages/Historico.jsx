@@ -11,11 +11,13 @@ import { useUI } from '../store/uiStore'
 
 /** As compras já concluídas, com o que sobrou (ou faltou) do orçamento. */
 export function Historico() {
-  const { listas, carregando } = useComprasAnteriores()
+  const { listas, carregando, recarregar } = useComprasAnteriores()
   const listaAberta = useCompra((s) => s.lista)
   const carregarCompra = useCompra((s) => s.carregar)
+  const removerLista = useCompra((s) => s.removerLista)
   const mostrarToast = useUI((s) => s.mostrarToast)
   const [repetindo, setRepetindo] = useState(null)
+  const [excluindo, setExcluindo] = useState(null)
 
   async function repetir(lista) {
     try {
@@ -23,6 +25,16 @@ export function Historico() {
       if (error) throw error
       await carregarCompra()
       mostrarToast('Nova compra criada com os mesmos produtos.', 'sucesso')
+    } catch (erro) {
+      mostrarToast(mensagemDeErro(erro), 'erro')
+    }
+  }
+
+  async function excluir(lista) {
+    try {
+      await removerLista(lista.id)
+      await recarregar()
+      mostrarToast('Compra excluída.', 'info')
     } catch (erro) {
       mostrarToast(mensagemDeErro(erro), 'erro')
     }
@@ -52,6 +64,7 @@ export function Historico() {
                   lista={lista}
                   podeRepetir={!listaAberta}
                   aoRepetir={() => setRepetindo(lista)}
+                  aoExcluir={() => setExcluindo(lista)}
                 />
               </li>
             ))}
@@ -67,11 +80,23 @@ export function Historico() {
         aoConfirmar={() => repetir(repetindo)}
         aoFechar={() => setRepetindo(null)}
       />
+
+      <Confirmacao
+        aberta={Boolean(excluindo)}
+        titulo="Excluir esta compra?"
+        // Vale dizer o que NÃO se perde: sem isso, a pessoa evita limpar o
+        // histórico com medo de zerar a comparação de preços dos produtos.
+        mensagem="A lista e seus itens serão apagados. Os preços já registrados continuam no histórico de cada produto."
+        textoConfirmar="Excluir"
+        perigo
+        aoConfirmar={() => excluir(excluindo)}
+        aoFechar={() => setExcluindo(null)}
+      />
     </>
   )
 }
 
-function CartaoCompra({ lista, podeRepetir, aoRepetir }) {
+function CartaoCompra({ lista, podeRepetir, aoRepetir, aoExcluir }) {
   const total = lista.totais?.total_cents ?? 0
   const itens = lista.totais?.itens ?? 0
   const sobra = lista.budget_cents - total
@@ -102,17 +127,22 @@ function CartaoCompra({ lista, podeRepetir, aoRepetir }) {
           </Etiqueta>
         )}
 
-        {podeRepetir && (
-          <Botao
-            variante="fantasma"
-            tamanho="sm"
-            icone="repetir"
-            className="ml-auto"
-            onClick={aoRepetir}
+        <div className="ml-auto flex items-center gap-1">
+          {podeRepetir && (
+            <Botao variante="fantasma" tamanho="sm" icone="repetir" onClick={aoRepetir}>
+              Repetir
+            </Botao>
+          )}
+          <button
+            onClick={aoExcluir}
+            aria-label={`Excluir a compra ${lista.name}`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400
+              transition-colors active:bg-rose-50 active:text-rose-600 dark:text-slate-500
+              dark:active:bg-rose-950/40 dark:active:text-rose-400"
           >
-            Repetir
-          </Botao>
-        )}
+            <Icone nome="lixeira" tamanho={16} />
+          </button>
+        </div>
       </div>
 
       {temOrcamento && (

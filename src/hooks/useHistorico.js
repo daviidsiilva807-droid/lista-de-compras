@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 /**
@@ -50,48 +50,41 @@ export function useComprasAnteriores() {
   const [listas, setListas] = useState([])
   const [carregando, setCarregando] = useState(true)
 
-  useEffect(() => {
-    let ativo = true
+  const carregar = useCallback(async () => {
+    if (!supabase) return setCarregando(false)
 
-    async function carregar() {
-      if (!supabase) return setCarregando(false)
+    const { data: compras } = await supabase
+      .from('shop_lists')
+      .select('id, name, budget_cents, store, purchased_at, closed_at')
+      .eq('status', 'concluida')
+      .order('closed_at', { ascending: false })
+      .limit(50)
 
-      const { data: listas } = await supabase
-        .from('shop_lists')
-        .select('id, name, budget_cents, store, purchased_at, closed_at')
-        .eq('status', 'concluida')
-        .order('closed_at', { ascending: false })
-        .limit(50)
+    // Os totais vêm da view `shop_list_totals` numa consulta SEPARADA, e não
+    // como embed do PostgREST: ele só infere relacionamento de view quando
+    // consegue rastrear as chaves das tabelas de baixo, o que não é garantido
+    // numa view com GROUP BY. Duas consultas previsíveis valem mais do que uma
+    // que pode devolver `null` sem avisar.
+    //
+    // Somar os itens no client não é alternativa: obrigaria a baixar todos os
+    // itens de todas as compras antigas, e isso cresce para sempre.
+    const ids = (compras ?? []).map((l) => l.id)
+    const { data: totais } = ids.length
+      ? await supabase
+          .from('shop_list_totals')
+          .select('list_id, total_cents, carrinho_cents, itens, itens_marcados')
+          .in('list_id', ids)
+      : { data: [] }
 
-      // Os totais vêm da view `shop_list_totals` numa consulta SEPARADA, e não
-      // como embed do PostgREST: ele só infere relacionamento de view quando
-      // consegue rastrear as chaves das tabelas de baixo, o que não é garantido
-      // numa view com GROUP BY. Duas consultas previsíveis valem mais do que
-      // uma que pode devolver `null` sem avisar.
-      //
-      // Somar os itens no client não é alternativa: obrigaria a baixar todos os
-      // itens de todas as compras antigas, e isso cresce para sempre.
-      const ids = (listas ?? []).map((l) => l.id)
-      const { data: totais } = ids.length
-        ? await supabase
-            .from('shop_list_totals')
-            .select('list_id, total_cents, carrinho_cents, itens, itens_marcados')
-            .in('list_id', ids)
-        : { data: [] }
+    const porLista = new Map((totais ?? []).map((t) => [t.list_id, t]))
 
-      const porLista = new Map((totais ?? []).map((t) => [t.list_id, t]))
-
-      if (ativo) {
-        setListas((listas ?? []).map((l) => ({ ...l, totais: porLista.get(l.id) ?? null })))
-        setCarregando(false)
-      }
-    }
-
-    carregar()
-    return () => {
-      ativo = false
-    }
+    setListas((compras ?? []).map((l) => ({ ...l, totais: porLista.get(l.id) ?? null })))
+    setCarregando(false)
   }, [])
 
-  return { listas, carregando }
+  useEffect(() => {
+    carregar()
+  }, [carregar])
+
+  return { listas, carregando, recarregar: carregar }
 }

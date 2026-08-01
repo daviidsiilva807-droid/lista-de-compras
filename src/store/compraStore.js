@@ -205,6 +205,57 @@ export const useCompra = create((set, get) => ({
     }
   },
 
+  /**
+   * Recria um item apagado — é o "Desfazer" do toast.
+   *
+   * Copia `reference_price_cents` do original em vez de deixar o banco
+   * recalcular. Sem isso, desfazer uma exclusão perderia a comparação de
+   * preço do item, e ele voltaria como se fosse a primeira compra.
+   *
+   * O id é novo, porque a linha antiga não existe mais. Isso é aceitável: nada
+   * no app guarda referência a um item específico entre telas.
+   */
+  async restaurarItem(item) {
+    const { data, error } = await supabase
+      .from('shop_items')
+      .insert({
+        list_id: item.list_id,
+        product_id: item.product_id,
+        name: item.name,
+        unit: item.unit,
+        quantity_milli: item.quantity_milli,
+        unit_price_cents: item.unit_price_cents,
+        reference_price_cents: item.reference_price_cents,
+        checked: item.checked,
+        note: item.note,
+      })
+      .select(CAMPOS_ITEM)
+      .single()
+
+    if (error) throw error
+
+    set({ itens: [...get().itens, data] })
+    return data
+  },
+
+  /**
+   * Apaga uma compra inteira. Os itens vão junto pelo `on delete cascade` da
+   * chave estrangeira — não precisamos apagá-los aqui.
+   *
+   * O histórico de preços SOBREVIVE: `shop_price_history.list_id` é
+   * `on delete set null`, de propósito. Você pagou aquele preço; apagar a
+   * lista não desfaz o fato, e perder o histórico junto destruiria a
+   * comparação de todas as compras futuras.
+   */
+  async removerLista(id) {
+    const { error } = await supabase.from('shop_lists').delete().eq('id', id)
+    if (error) throw error
+
+    // Se a apagada era a que estava aberta na tela, volta para o estado
+    // "sem compra" em vez de deixar uma lista fantasma no painel.
+    if (get().lista?.id === id) set({ lista: null, itens: [] })
+  },
+
   // ------------------------------------------------------------- derivados
   //
   // Ficam como funções e não como estado guardado: valor duplicado no store é
