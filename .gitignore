@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+dev-dist
+.env
+.env.local
+.env.*.local
+.vercel
+*.local
+.DS_Store
+
+# Permissões locais do Claude Code: são caminhos absolutos desta máquina,
+# inúteis (e ruidosos) para qualquer outra pessoa que clone o projeto.
+.claude
